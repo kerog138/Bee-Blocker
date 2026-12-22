@@ -2,9 +2,13 @@ local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
 local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+local originalMouseIcon = UserInputService.MouseIcon
 local BLOCK_THRESHOLD = 25
+local DEFAULT_MIN_AMOUNT = BLOCK_THRESHOLD
+local DEFAULT_MIN_LEVEL = 19
 local BLOCK_INTERVAL = 5
 local RESCAN_INTERVAL = 5
 local RATE_LIMIT_WAIT = 15
@@ -286,6 +290,13 @@ end
 local function maskSecret(s)
     if s == nil or s == "" then return "" end
     return string.rep("•", math.min(#s, 20)) .. "  (" .. tostring(#s) .. " chars)"
+end
+local function compactBoxText(text, maxChars)
+    local s = tostring(text or "")
+    maxChars = maxChars or 34
+    if #s <= maxChars then return s end
+    local half = math.floor((maxChars - 3) / 2)
+    return string.sub(s, 1, half) .. "..." .. string.sub(s, -half)
 end
 local function decodeBase64(data)
     local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -658,6 +669,27 @@ AVATAR_RING_DATA = AVATAR_RING_DATA .. "mylOZ2jPe+ZbhJsB+EGgCRt+XKvuej8VlwkJ6bdT
 AVATAR_RING_DATA = AVATAR_RING_DATA .. "xS5caV5yn3i5I8XeOzmy1qgg8xAhiuNwpVUNt8n7w/P0Bu57Qvs3qClJ1UgYpyIL9RTrm54LK27ttq1XqOEBT8maVoJSetTrhogtPqW/wNefZ37oaenTgcvk" .. "97BpWafuxuPGgvwIGK36kk0tl2sbf8TaaFm722QtKwmt49f0+8CxQhT9NvGsP1RwSi0cL2w4PGGP6MNylgHfAq4L7BprevpkXA/gLFmvsZHTT0N7b63Yhj9S" .. "JNFvoOhvAIaOxwQB4aElC6XrDB+Uhb3PgBgF3mdlfaZE1i4Wg10oGulJVdVSDES7XX+Lv/peAT4DfE+p5K4SL24KcC/uKAnfGloNjp1tF1Wbq/6bSbIm96ri" .. "4CJRSuVV7n/hTrR8UhFCv7PRQDFg6HgUopKvFnuljA39Vf8RcJP8zbORoohikHq1+rvtLdGCabieDc1uRI5b84NHLxHNw0BnnwYagLFwwb/hBt9QEpQOm+Jv" .. "xZX+3xs5OqCVwZgFc1e8HIGrVj4xMpclpW3ATau6ABfna4rwVjMAkMiVOBU3+muPOm0Z1Dm0swSQqyJhiVYAo55Coc2REQK4M3HHYcW0QuoifQM3rermwAYf"
 AVATAR_RING_DATA = AVATAR_RING_DATA .. "+C/bRAAM2XBj4OvA3+OC2Cn1EtuEt4DbcfVtj4i6DkMV1f72+Gp0oOXB4UCIWj0UVz/5BWCrkosvtPO8PX018G1gdWSUhgGwDjaciJtP+FcRe4YSW8fLIlyR" .. "7DxcQPa9ROysCG6NBJtuewztr02A/XAB5GPk+8fAFQOeNj1uBy6X70yzVho1KwDDBDq4SQuXChPUUj9FIvC6FHgYmA88AbycUEV5JFsQu09NDw3v/cVRTYSk" .. "dsYVex6FG3s7ro7vkgLlg8J49wRHKTTlRjczAFOxrr8ALhR20IZ2nmCGqgrV5MHGvYrLfT4jnvQiXNHl2gZ9l6G4k8Qnige7D27sxU6RUWfVku9UqIYwLw+I" .. "uv1FEEFo6hhpKwCQxIIeBJwPfBnYMFBDeYItqsGI4VDW4qp3XgcWy+0NeexdcWyq6j78fCPU/ea4eshtge3ltoM8NrREhWYloKtGPPxfAdcoxsta6fCgVgIg" .. "iezHRImDTZMNpk4wFsH7pNgm9nfvRlRaJqDL6syNV4PPl5WALizGWI6bRHVjJAbaUhXlrQjAlGreGNe3cKrYUsMCMBZ1gCzliGTd7FuplrxHrTk5KZb+CJeC"
 AVATAR_RING_DATA = AVATAR_RING_DATA .. "vBm4Q7za2DpgAOx/IIYpvPECwi+KUb9pxH6qxT5lgzq7c5QB3QB86GisxY1Fu008+UUlmgADYHNmDcYBnxZAHiIGf8z+KrrJVHRzlk7IrKnSsqUCuvm4zM5r" .. "EdYfNKnGwQTAGCuGoY+hwF7iwBwk8bbxrD8Lr9Ygpp6aCZQU674hnvjjuEzOAj4eq8xUKGXQVf0MVgDWw4yIYb8tbrD2rrjuvZ1xc5BHiurO+4D93hPP+U1h" .. "tP/FnbOxEJeX/SgRHB+UoGs3AKbyrEWJ4b6hhFJGS9hkG9yk0FEC2u0Sk2OXAR/i2ktXy+8rgLdxVSjv16hkLtqt/+X/AX26/qO8h04DAAAAAElFTkSuQmCC"
+local CURSOR_BLUE_DATA = "iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAYAAADPRbkKAAAL5klEQVR42s1YbZBT13l+3nPOvfrc7+8PlmUXbKMFAwaDbTCiTkwdTwh1XZHxjAllnHGbOp0m" .. "Ew9taFOhThK3HWem8YyhxWkNdZJOVgl1mjYOBpuVcVyHYGKDdxfM57Kwy4r91kor3XvPeftjhWvH9di1IeHMaPRHV68ePe/7nOd5gWt04hwXAGjPTx9u735z" .. "6Wl2V5ihoftSzz77dyXxOAQz6GrUEdcKQEeyhwDwmb4Xt5Cv0JbNkVNb662+saPn4UQCpqsrKq9GHXWtACSTSQDAxHi27Y2jGeSawTWzJjAw0lJzNetcMwZi" .. "sRgAoKaiZUffRZ4+lBr07X1BDI1Nqn8GgK6ulLkadQjX8jATiPir2++/k6oX7LhBZdf/4e8/fpqZiYj4um4hAIghKZKAPr1462LMrZ07PCzKwI/ThmRSANC4" .. "rg8zgZm+sP2xigdeOzS03snxxuPHUgxQnFlc/zOApAARj82/7VFqmV3rjk841Ny2+kuvH7svQWRizPK6BRCPx0USMfO5XbuanMqqRzIQxk+2cOwgZ6rL/ubA"
+CURSOR_BLUE_DATA = CURSOR_BLUE_DATA .. "gbiKAHz9MrBmjQART85q2EbVlWXkOgZMKp/LGW6o7dg76/c2JohMnA987BmUV63fAYHaR0QsFrG2b97s/slTT82drKnemfcFyBJKSNsmSQRP+aAL1LFy9id2" .. "/v3ta93Ozk6ZTCb5Nw2AotG46lv+CKGnE0gQI5Vi9CS5J5XSu/fsrnrF09/WzY0LjRTGUraQyoIlBcFo41ZWVvvrs/l7n6//xRe3f9GLHzigUq2tQCrFv/F7" .. "gAB845t7ql46f6blRLq2bc2S51d8fv3og0+cXNtwKnwLq+py8gVKEQyXIVRSAknAuJHm9vyz4mHe2S1ySz/bMO/r3UUqCdEuGau9zOlIN60BTCKRMFcTAAHg" .. "5shDldULl21E/Y13ZNLebBK6vSC86kLOwhfu2YHP3X0Eg9k5pjffKtKqER5XQQRCKCv1w7YM6vkcIvZBPa90SL58cXXPDzJffqJR9b2wdd49p95HFFRPRwcn" .. "YzGDX7sA6f/pDySSSV1+y/13cjjykiibh0BpGxCQ0KEgSsMTep38I17cdlZGbmyguhoXvgAgRQmkJREIVMG2SwDnMgo0hWknY37UvUp858QWTBwbz2UHzr9S"
+CURSOR_BLUE_DATA = CURSOR_BLUE_DATA .. "Vh46uqKRGq2S0VR7RW3Xo5s/c/zdP6FTRiLdhCI7HwlAcPHaRbBmHzJsCa2YPh11RO0nFtBY012g/iPAa7sxy+1DS90EqkoZJcEAQkEbPp8FSGCs4CEzGUbv" .. "xTYkD682/cMLOBAOSeW3oEjAshgl4WnU87A7vy57DGb8RUO8b7Iwemh3IjH+MVqICSAO3rqpninwFqlgiXZy/MCtB+mm5nMYsdoxNi+KTM2dGBssQ+HcCbhn" .. "z6MwkYElCQIAC4HJQi1yhdkY1TWQvhB8FgMQDMAwEWsi8hxCuRyT6251EfRreE4B2skNkvFeFdJ7wdX5/f+wZctbH2UG0BB9oGpiuuS4UCVVnpPn9bf8Ny2b" .. "fQoZDYRMHsN2I777iweR1fOhAs0gYcGDA8MEIgUpPChhYJOGMYABAWwAMJgYHgjCKNQEsnxXxxRLcjQZAUlk+WwfhI/guQ7yE+P/JT9Y4pl6ejpkLBaRwBrR" .. "15cyU31vuqI68mdaI+wwcFNTPzVXjENrC9LyQ0wL/PLNMmSykxCFyxAYQYnfRtAKwpIupNAQbGCMgScYTAYEAoEBodHSVoPs9DQUHNxQZ1gIo2zbJ5UECrkJ"
+CURSOR_BLUE_DATA = CURSOR_BLUE_DATA .. "9rKTv9IF/T3PcZ5R/5cN6OjooO7ubtq2bZsu2t63neOmTZv8srxhyVuTpX47WI0jb/ShkAcABwQFAwOjCMLvh8wJcH4A2dwZTBdyqKpbBs94MCRBRTqvaAqD" .. "ASp6QOPC0w5sn0dBZWR2KpvPc+YQsXku6xVe/E7iK7+kohWheDwuAIiejg5ObtjwHov7F9/cXUUyG/GU/458LndrwGcv9SBn27U3kFQ+jIw5CGd/hpD9DLxM" .. "GmGyME1leCr1uxjPVsASHox2QaFZKKlbAs2Md0qHKAIwBBgD+EosSMvlyXFGc0km/Zk5A4mR4cnndz7+tdO/Lq3Fx959/vyxHa1aO4uMspeBxGpmK6L8drXt" .. "C0BrA88Y5DVB+UsBaUPAQl2lg0DgHApDPweGDmEiP4idL69FJt8IS2hoT8MKtSJYvwgFM9M+AgL8ThUhgqsNlmxqhOWzvSP/mlbKOf/DgX97MHallbdt2yaL" .. "8skoMqDi3/h2ZCpQutQ4+VUgtTTPiARKSgNG2dCaYTwXjqvZ1TlNhomFIDCRYCaQhNGEXD6DkmApZMM6qKpVEKOvoeywi/TIBETADwECMQMMeMqBXwpQngAS"
+CURSOR_BLUE_DATA = CURSOR_BLUE_DATA .. "RQYYLAgmwxgaGkXLDbMgjEBYial4PK7+c7CRiMgF4L0nkZ08e+r7TYtXLqJQObzpPOAZ5FxtjDdtCEzEEIKIwKyYALCBNAxjZgbPFE0tsQut83BFCIHGu7H+" .. "vgCOHBtEz5s9yGazIGKwITTfWI+AEDj/ehrCPzO4BAlPM+xGoGVhK4bPj8J1XHjCOpNIJLxo9P1dq+g72fvHPS8915tNX4ICF5gLzMSCAAWQZCIyNNNsuvgq" .. "SnaRegazgmCASQKswU4eQUth1crlWHvPJ1HQHlwGDHyQjsTIyDQ8vwa0B10AHAfIeR5aF9ZjqmcYF7qGIC0NZXLuB2bin6f2v3r7zW1rCvnCM7M6lq6trG/S" .. "rueKYiB/t6S+/U7FIGEAFnB5RoME+0EGAI1j6HIaJ/vOoe/CRQg5o9bS8tB3og/tKyqw8PMRXDo0hkuvD6H97nqc2pfG2YNpuN40yJIIBgIoJfOBuVnFYjGZ" .. "TCbT8aNnPrWv4H6rfu7CL7XOmcsgGGO0YEFX/uiilWP2WBkwwSaCUEoIy0daT0FNnsFUthfZfC/2vdCMc5eaYNuAlBKSGKw1AuUSsxbX4PT+YYycnURkfTsq"
+CURSOR_BLUE_DATA = CURSOR_BLUE_DATA .. "WyVO/GQUWrvwh0Ngz4CYUFFWmp0JSABS7wMgmUxqACKBOLA38eVl2hz1MqP/2D5/ga38fu1oLZmkEYBhhgAJYVmWFNIgqw0unkvDzRzWt7X+h9S5AZDOw1IW" .. "fJgNnz8MSxloz4Ekhut4aJvfgIFjWZx+cQR+aTD5hoPzL0/CIwfVLaUY7c9C2RDGc3G8r/8kAKR6LvMHRUoDJDgajarD+//96bHBY3cf/9WrF6bHxyULwUJI" .. "oSxLCbDwclND3vjADzExtPH5PT/6y+d+8lOnt/e4NNP92mKwTwYgyJ75UmaAZ2prMGyfhf5Tgzh76CLCYQFfpYWBk2lkBsax5L46zLu/ASpsQWuGbQledFOT" .. "mVkQfLi9EKdSKS8ajarUvgMvzV2evd3lqWc6OtasIVsed7nwsvAKz2Lae+XJv/3q2JWHqm+K7Q3ahSesUPkdIjcCY5QRZATAYKMBMwNCF8E4eR+ENJCOge1X" .. "mP8HjbBrJNxAHt7FLGQB2lUWO05e9V8cGwGAZKSbP/RiK5VKecW5uLBk5cp7vfELHW5u+I2dO3e67/TksRjwZHc3pRKJ1y73YvVffX3h1/ykt0rflEWGPSlZ"
+CURSOR_BLUE_DATA = CURSOR_BLUE_DATA .. "EgkiKgotEcAMBQkwg30SY4Mezh+eQOv6UrYUmfPH0zTtGKkqwlDZkeF8+mT640RK8b9aCcQ6OyUAvDcVxQUwE/u2br1tuR26vL00MLl0V9dy9A7O136fkdpz" .. "YYebEKxdBm0AFh5AAu605ua7Ksz8T1fLS0cLOLGnH+UF95S0xv6lKpT+7sEdj/ZfkY6PGikpHo/TO6/u9/tcZyfEhg3QTz8d9aeHL27ZtX/hV05PtpdawvNY" .. "u9IONlO4fjlcZhBpzQDYKIlKgbomz+ROXtirJsd2/Gxdxb45mzfnfyvL3XgcIpGYYa355gcXZAOBJx1/+Wp4Bdj+RhOqXw6HpJACkJSHLaaGS4T5Xmh4ateh" .. "H29+/W2fEI0rdG3T+BAL4GuxnaZoPCpTiZTHAFWteOhPCzKwzQ7NqQi0LAcKw0blnP11FSr5yTsCP37soXsvv92KsQ5CcoPBVdrafVw+xEwEBUIL1t3c9Dt/" .. "fTDy2d0/iG78p1XvztmdMh7/6Mve/wFBoMczQ7ZQ7AAAAABJRU5ErkJggg=="
+local CURSOR_RED_DATA = "iVBORw0KGgoAAAANSUhEUgAAADAAAAAbCAYAAAA6aQxyAAALPUlEQVR42s1Ya4xV13ld3977vO77ztwZmAFmIMPDDODBPGywjQdobKWu25pKl6Zq1bzU5kdj" .. "NZWlNEml3t6qqtpKCVVqJVXUVLFcSxG3UdoGy5ZJwWMzVmoIweAZmPGAAQ/DMO/HfZ179t5ffwDRxLENqX+k3699tvZjrbPW/s7+DuEOUUBBFFG033vk0S9Z" .. "a7b5a1q+/1qu/8ihQ6O1n43p7VXYu9f+bNIrr4i9APb19RkAvGQ56gXkXsAWb/YzPmLQ3YD/8q49X3kwlvjbTgoxIxxM16M3q6z+axHi37/Q/9JZ/iAYUuLU" .. "Nz/nnChdahsee7vxzfNXxpdCzgOyG+CPQuZDCeQBWQLMZzvWfn+rFz/QGvj1lljcy8YCoR2JG2FZSz9483oD/7Zh99YfYs3y2uDz38tmUst6Eg3emMzkenl+" .. "vpVqtdbpsKrPXhk5c2Nm4ofZWPblv5keG3rvXgDQDTAKBRSLxbsi9aEEegHVB+gDy1qeaotlvpESPlyp0exStCqZEq1+QpJlvDM3i6rn1ZqbcqFbD+OtUjgJ"
+CURSOR_RED_DATA = CURSOR_RED_DATA .. "KSE0w4EGQQOug6laiJMXhjA0PVE3Qp6MXPdHVrgvrVyYOV0E9C84oFAQAAQA+0GE6G4I5rvhNFfb9lWk82lB8jeXCS/uNwxaEgnWHPH54fO8Qvpyz4ZNyGVS" .. "qNq6JWmtICG0FJBKkbSAK8kKJgxdHpUXLl1GXUrMS8GVqHYuGfP6G3Hv6Mhi5aeNzxyIe5/8w3df2vX4wnsIqcHBTVw6nLcg4rsh8Avx+01N3W6q9ekY7Ke6" .. "0ilRq1fplaFB3JPJ8p4tm9DseMiwJGUYGhqSAFgLlwnKc6AdBUkOj81M8amBc1yr1aTjKmgpULUKps4LldUr+GoucSGzZv0Zt+fetxz2X/nnr/7pwG3Qt9UZ" .. "HBykuyaQB+QEQH03pY5vVPLqQ5mWpu0dq/n6wjQNT09gVWs7Wo3A8qSHVDqJ5TKNJp5Fco0Lz3ExNjCNazVCq+vBi8URQuDc20N85cYYaxNxjImcIBCuHyCb" .. "bIHe2IPhjz+I+VDUoflNSfZVo/WLYdU//e2///z8L6sAAUBPOp0Wrvd8is3jybl5myQI2ZTC1ZpGT+d6tFQNIiyg4TO2yCQe6Umh7RMtUI6Hnzx7Bi8cH4Lv"
+CURSOR_RED_DATA = CURSOR_RED_DATA .. "BXDIRSKTg4zFMDc1iWWZNGJpD9lYirNSwmOHR9Kr+MTu3ajIuPQEwRFAo7IIBi7qSJ8Op6+U1F3Dz+dFofswv/a1ZHu5Gj7eFItBZVJULi+iPjmDCSIcHxnE" .. "xlQzOtJJxIREGJbhJZsApQGHIBMSTIwRDqHrIapzc5izjE1NTdi3bidMtQxLLoVooBZVKQKDjMMkjLaR5ZDgCC+AELKr0pjtsgLzH0jgpsc2UXf3AN3KAqZ4" .. "U4TLG+BM6Uo1Fw8cJJwAaRGD5wvciGo4O3MNI7MSHeksnFwW1bqP1tkcypV5HD1zDZfqAoGTxGx9HjPMiARBOwqNeg2q0YCCAygHoWNgHIYSghzBiqMq6pXK" .. "FMi+UTfqyDW4R14+9Hfv3iZAzIyDpZIAgMMHD1oqFu3PHd6nnkvlMtWNurZ4f23icizOFqeOHceV61eQCQxa3DQ6Yh7CFFBZqOHG9Dxenp9FpTaL/ZPrcXpk" .. "BK8PzWLT+g3Y3J5DfZ7xk/FRnJ26irrRgCVUXIYfGUjNsI5FRYaYqk+M67J8zdjGESntsX8pfnn0531dKAi8BywA/Enhn9ql62zkKNwhpPOAItpuIFYGibRw"
+CURSOR_RED_DATA = CURSOR_RED_DATA .. "fB8BA6pSxtAbr+Lc6y9iYWwcbX4c2UQMUhG0ZYRRGZVKFVFECCjCnq52bM6shW8NYqxQ8wzOV2cQVQx25FZACQPfCRATMB6RHDTRke988t7PHPn816du42Jm" .. "Olgqie6BAS4Wi5aWAg5s+QGj3Psa5PRKoTY6nteilA9ICW00NCKwEcYVjnSY4JBBwnNhajW83d+PwWNHYebHkE44CJIKnuPCDRNAbQHrVqawoTmL5lCiLdGE" .. "xPoqIhdYGPExOaVRFRW0+xksArg+P6VXZdPKsnzm0eNHnyrk8+5gPm9ug176otXDT37qj7bv2PV7pORWKdys6wUQ5IGNhTaGI20tawsWVrAgKJC0kQVLBa1c" .. "TIcGASWx8bEnsHrnDgz2/zeGThyHuT6JdCKJlY6HXes6sDzIINFo4J4eB6sejoGaAVSacXHyGupzi7DSxYXZSbw4fAEQjM2ty7CqewODmbB3ry0dPGje76yK" .. "62Njm8ZvjO/z4ulsXcZNuUHGNBrG6gYLGBJkpSIrFUDSEikLSGaQ0YC2EASEso6p2iJ0LIWdT+TxxBf/Ah0ffxJl9pFrdtCWcuDXNeICaOnIIixXcOWFMQwf"
+CURSOR_RED_DATA = CURSOR_RED_DATA .. "vgotGtj66EroyjRGF2ZglcBjq9bjd7c8gEwmxyDivR+SHNW2zszTp398Yq48P1Po2rJTCuVaNOqChACYASJYAGCCAMEQg6UFAXCZAcvQSkOSCxsxZhsh3JZ2" .. "/NZn/xinPIHJ148hTKWxPA0QVXCqbwEeB1BzARqhRMevxZDolEjFfTyWXYOaMWhEmiwzMsnkzJ2yuyqVSgbAXykOLy4uLnxr8333xxOprAkjI5kkQACDQSAw" .. "M1gyIgasZZYAVGTJ0wLWIYhAQkYai5eGMHz0Ai6f/ynWeilQJNC1JYNkazv+5+VpLBgBJ6ZhnTqadBmWAwRBHKFp4NrcNNaubqFKFGLodP8wAEy2tn7grVQB" .. "oHw+L0ql0nOmOvGOrkw/u/mB/R9L5dp0LWJFACRbECwsg5nZEogJUAKEwPFNWJ6TU+8MY/TiAK6PDCAcGwVpjbjnIGjOIAhCNHX6YI8RUB3MAnXOQNkppBNp" .. "NGpxmHINFE+iIRgJJaAaEq2pZRXg3IcrAIBLpZLp7e1VfX19J1S2Y9+p/uPPrevueWRV1z0mtEQEZsuAISkVGSl0HapWDifHRtXJc2fk9KXzZnZiQlhryAHg"
+CURSOR_RED_DATA = CURSOR_RED_DATA .. "CAHHUXDZImIJG1dw0oSFG9OQtRo8RwKmCkc3oDRh+uo8bBggkBKPtHegLZGgRWhYL75wJwuJ242+vj6dz+flYP+Prk5U/U9cOHPy2eGzJ6XSVSEIkkxDUnW6" .. "XJ+bOl6fm/pqJia3/Wfpuw+deP3YscUb12WWLLVJabNEcJgRRQ3UwhBGKyhrwY0IyVgKjutCRwl4UiOR9fHWmXG89eN3IQIPIUXYuqIdaQHMU91eo4nKHc/A" .. "0odSqWRQKIjRYrE2CnzaMF/IZdNfCFItp0LLLyQpOv7MXz89snQOMz/a5XlPz1r7l0lGwhHCKLYCAqQhQEJBlBl6XKDGFjoRoTXno32Ni6bVm/GvzxwDLXrY" .. "uE7ChBEHNWMC6SlpQWGFFgBgoLubf9mK7HY/f+7PCk3fOVRcmg2oUCjIW/cjAmABcAvQ45L8VkLS7gAWxNYShMglMjiwdgXu7WgBU4htO9sRrHEAG+LYq2/j" .. "ue+ew6+vv992tSZZ60ha5WM8spaDZH9nx+rf2fHtr0/dzIXvX17SXVjMFgoFMbhpE73fl/DWGhKA7gR8FvhzReorSZDnW2vKiuVyJdDhZ7C5PYP9u5JIJjI4"
+CURSOR_RED_DATA = CURSOR_RED_DATA .. "/9YM/+DkgF2sG/qDrbtFZyaHCcXhgsQPLo6Pf+1Lj79xmopkP1JNfMsjtLQSuhNZAFgBtYuInskJbCdFTDriOLNIKSAhYHMxn8shy7KxKGuLh7bvHOxZvur5" .. "7NqO/+j9x0ODbCx+VXFbDWwHYl2S/qFLCrtNSN6rpH7CVeaA5/FvKIf3K6e+R9ALvVI+2dnZ6b/HogK/4pC3G50SezeQPL1Defyw6/NuKYfvk7K4H273UvkP" .. "5/Py/wPw91XjQSD5MXK+cY/rfvG3gczSMbf+B9H/dZP/BbBbQNI09WEjAAAAAElFTkSuQmCC"
+local CURSOR_GUMMY_DATA = "iVBORw0KGgoAAAANSUhEUgAAADAAAAAYCAYAAAC8/X7cAAAKVUlEQVR42r2YeWxdx3XGf2fm3vfefY87tVn7TtmULFmylqS2xcRLZTmWEzfvwUCCOGlguDVq" .. "JEhbtE0QUA9IgbZAUjRdUgMNYCBBHJCVW0dKVBWoRTmSY0uKLcuiNkqpKCIiRdJcHvmWu8xM/xDZWkFVL017/rq4y8x895z5zveN8GuOZ5/9q4ZNm9pWoDNt" .. "OnHtvmnYqEi2iI1cXZw9MDZ+/eAf7vvj16+fPj387u86Ozu99vZ219vb62Ave/fiRMS913zyYRfqnJPjPVfmn/r5m6uDXK4tG/h3K9O4riFIrzLVeIHYnF9z" .. "iikXMu0bpgLDwNwKEtSQOW7wRGb69OLmOS8v9BqP/n6w/tQikcqvztHV1aUBent7XbFYtP9rAJ2dnapYLNoH731wxdrl9/1g25aO9a1zm+rq/SwmjKnqiK33" .. "r+XgmVOcjkt2sFW7wTor97Uul7bGuXwndc624KnHWSV/Sx9TJGRrIQuvuSttffGPNvRnX1RZczmOR5rjOeOXn97zdOVdf0w6e3p0+8iIy+fzdjY7HwwAnapI"
+CURSOR_GUMMY_DATA = CURSOR_GUMMY_DATA .. "0X720c+uEGn5RVo3sLi1xVY3LrQDO+YxsUiL5IzqS4dMp5x4InjA46zkHm7j+9XzXJkao6lkXf1Y1jaN+q5NW+/O7HzG/10j1hDbsGKVCUI91l/FHkln439j" .. "cuzYM1/8zC/+u+x4H6Z8StVS2JBtKcU2rr/Uf0mO1/V6/fObqZclNKxYwvJsK7clOUarMdNTU1yeHCAZHmbpaMRHaOLetqXSf6akyyVDQ3ManfNsXKpZUZFO" .. "SSYrDla4huW2Xi/v0wNPTuVqtW937T/ljD2U1nIoW7twulAolD/MHhDA5fN5LbUFvRm/rk1FkX2rrawuLYkhTEgHAb9z/x6evmMXZ04OcPGtd2iJM2AViBBk" .. "FevumMPZM9eo1RLEpvCtRxph6ZqAZata3LXXJ6kOWVfORfZkwzlxQaTT6To80USVSRS239P+m4HloPdB6h9QdHSwt6PDFD7xTOJMjHLgWY8kZdCpAFdNuHD+" .. "POcGm+k7fJnJcUWwciVBczM2MUxNJ7zdM0hjKk0TaTJWo0XhEljU2Ezr8oyM9VaYlkiMWElwlsQkoSlrL8hKY1MjyiXLTEIgYdh3qwxIZ2enQIeCHorFYvKr"
+CURSOR_GUMMY_DATA = CURSOR_GUMMY_DATA .. "L3zu018+lc00bCyPTtpzq4w6215DG8FD4SUJ97yZpXHYI3ERKefTvmYzd63bRtCYxY/ThGM10KCc4HAo58hpYaAtojYesnSwifHGmIsLr+H7FVxkIl/5p9KY" .. "H+dsdOixEydOSLFovVlKLHR3qzt650p7+4grFAqmWCw6+C/q+ubzXYuU590pyuzQLvXR2oRr87SmNDymrsaXMPEgyji0hkgrXARpSeH7GhMllN4ZpY4Gtvzm" .. "bVTHEs7s60d7itjXOASNcLbZ8K1tVRaXtfujH1kRqU3WU+6RuHwg7QU9hV33X7q5KpzyAGYoycw+OPncc/7rDQ2rTaw/WvbUVu35dzv0Wj8V1Cvl4xCScJo4" .. "jGhcOIfNjVkyegEDwwP8sjZBYhRKHCIWhyLBIsrHJBGXXhkhqoUc2xBTbvD4jbcVmVgj1jJep6g1phnWiaGp3stNxi997pGHnrxp0YcPe+0jI66Qz9uiiPWU" .. "Unx9376moFRZn9G5rU6ndhwx0SZQK1PNDV6d1iQmxkUJlVpocZFVWgkkWhzYOMKrJiyeO49FyxsZiCbpGxrEmjGSOMTpFFYsgqBRjF4YZ2CB5cWPZ4mpsuGS"
+CURSOR_GUMMY_DATA = CURSOR_GUMMY_DATA .. "IhencGJYOhaRNpYVo1AXasacN9HV1aXL5bn+lSs9UbFYtMWPfeymcvae+cqffCcXUlBNrS2oACWKJIowSUxUDY1S1inrlHKIVkoZUA6HaLD6RqdvUWnGkohE" .. "CcuCeSxePp95G0con7vG5PgUzjlEBCxIymftiKHj5DQHtsYgDqUDHI6ejY7xVELzqE860kBUKRQK5nDnYfnCLTqxOnW295UTPz2WkekYZUxYrkwZG4dWOeu0" .. "s1qc8xwoB+KcQ3AgoJUHCSxZvJgnPrmbtYuWkiSGWhRRqZVZuWEVn3rqCbZ//F4QQRBAEKsYbDJcWSRsSJrwlb7RaJViqEmYFovxY6wzJEqN3Fhmxy3ZUR39" .. "yT+/cOboz7YdO7j/7MTQtXRdJuUUVgREFDAjp6yAFYfDgZu5KYKNE6rlKeJaBSWOliDDsqCe1Qvmc/uaZUyWSzjncICyglQsBzdpXlkjNA5b5kz7JNoheDzy" .. "M5/fPurx0JksiacxKarvRe9ePp/X3d3dvS6M7puuTv39+m3bP71sdZuNrMNwQ3LIbA9zgsPiwIoz1vedDA9f14devs7QvBCbNqxftoSNi1fyT3/xfX741g+Y"
+CURSOR_GUMMY_DATA = CURSOR_GUMMY_DATA .. "LlcR57DW4tKW1nk+rX4ZQVjbZ6mrBJRyCqMNvrJs6Usxb8JT09kqSTx1AWCkvfuWqtTr7u42MyDeOX/+RL4Whl8bHBn+xl3bdxD4GRPGkQYczloFTgSdzaRV" .. "kMsoW46ojZVc/+CQO14dVVcro4xMjnLx2hX6B66SLcUE6TShNSSJIVgSsHr3HO7pE6KXy2y/4JOIJldV/MudNb77UMSCcc3XukRarSFOhcl7ZgCgu7vbzDav" .. "YrH4p3fHj56LJkrf3bBte1N9a0uCEi8XZHQ27WOiCElsX0qpl948fapx8uIvnxrSZTm7ySUuLd7Pr17ktYFzbLNZWr2AyFocoJUiHgrpOzbKbX2WDSnhHx4W" .. "1vWXaLua8PJmCELH5n5HNslJ7Bmykg7fF4BZwVosFt3OnTu9I4f2v5j7yENnj1YnXvhUIb+pIZOtJDZ6I6mUf6JTXs/JSxff+OsvfSkE+Pyuz+/3W/U364K6" .. "NdOqbDUOk/aVVULiDIiAA1EQTRsqx0soJxx4Iubw8pC3lwl+okgZj6/+o2PhuLYpq22oQ2rUpgDyvXn3fgAAcOTIkWTnzp3ekSP/en7LhnyHVKb2tBr/1d2P"
+CURSOR_GUMMY_DATA = CURSOR_GUMMY_DATA .. "7758s5x1GropFAr7t+QfeKWuvPobLqN+L0qBcZIohyfMMMGMYBGl8UXhcDz4uqKmPE4vTUihyf/UmLVDOWpBVjfU16lrtSsT48nwDde2F0fxAzqyWfPybge2" .. "d8ZQFPJ5y4yhmNk/BmD9n/3uI6OB+8tSfWrNjteMW93vOZdKq0pcYW3zOnZv/S1MEiMC6VhxZX7ijt9uzNIRre8aqRdRacrhxDWtay9U1djzrw78+OzevXv/" .. "R2v5XnJaOjs7NWBvZen+c5yuvKLQbXY9+5mGN1Y1fv3Oc/KV1UM5ZRxJNa7qtpbb5eEtjxHHCaKctSIuKxmd85uYshOUUqM9cUaeN3V2/67C+rEPou9/fdGV" .. "1xRuZGPXJ79wz3xd/zeNqnXjZHmCVc2r3cNbHnUmsioXNKE8xbgbeaeSdfumXfK9x7+47ujsMIc7D3s9dNhiUez/LwAAh9B9IxtP7tyZ0Y2b/iA20Vdvb90c" .. "fGLbY0xHVRJlXzWq/IKxQ90PfPmB67Ml2t2Nyuex7+c04v888vm8nr3e8+Ce7X/+1HNnXvvW5ZcO/N3xB27C2+X0rL/9MPEftaAewFge9MoAAAAASUVORK5C"
+CURSOR_GUMMY_DATA = CURSOR_GUMMY_DATA .. "YII="
 local UI = {}
 do
     local previous = playerGui:FindFirstChild("BeeBlock")
@@ -772,7 +804,7 @@ do
     })
     bindTheme(headerLine, "BackgroundColor3", "Stroke")
     local brandCard = new("Frame", {
-        Position = UDim2.fromOffset(16, 10),
+        Position = UDim2.fromOffset(24, 10),
         Size = UDim2.fromOffset(80, 60),
         BackgroundColor3 = THEME.PanelIn,
         BackgroundTransparency = 0,
@@ -819,6 +851,12 @@ do
     local avatarRingAsset = loadLogoAsset(AVATAR_RING_DATA, "avatar_ring.png")
     UI.avatarMaskAsset = avatarMaskAsset
     UI.avatarRingAsset = avatarRingAsset
+    local cursorAssets = {
+        blue = loadLogoAsset(CURSOR_BLUE_DATA, "cursor_blue.png"),
+        red = loadLogoAsset(CURSOR_RED_DATA, "cursor_red.png"),
+        gummy = loadLogoAsset(CURSOR_GUMMY_DATA, "cursor_gummy.png"),
+    }
+    UI.cursorAssets = cursorAssets
     local brandBtn = new("TextButton", {
         Position = UDim2.fromOffset(0, 0),
         Size = UDim2.new(1, 0, 1, 0),
@@ -832,8 +870,8 @@ do
     bindTheme(brandBtn, "TextColor3", "Text")
     local title = new("TextLabel", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(112, 10),
-        Size = UDim2.new(1, -215, 0, 34),
+        Position = UDim2.fromOffset(120, 10),
+        Size = UDim2.new(1, -234, 0, 34),
         Font = Enum.Font.GothamBlack,
         Text = "Bee Blocker",
         TextSize = 28,
@@ -846,8 +884,8 @@ do
     bindTheme(title, "TextColor3", "Text")
     local creditRow = new("Frame", {
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(112, 44),
-        Size = UDim2.new(1, -215, 0, 26),
+        Position = UDim2.fromOffset(120, 44),
+        Size = UDim2.new(1, -234, 0, 26),
         Parent = header,
     })
     UI.creditRow = creditRow
@@ -897,7 +935,7 @@ do
     bindTheme(credit, "TextColor3", "Muted")
     local dragGrip = new("Frame", {
         BackgroundTransparency = 1,
-        Position = UDim2.new(1, -132, 0, 31),
+        Position = UDim2.new(1, -140, 0, 31),
         Size = UDim2.fromOffset(14, 18),
         Parent = header,
     })
@@ -936,15 +974,15 @@ do
         bindTheme(st, "Color", "Stroke")
         return btn, st
     end
-    local minBtn, minStroke = makeWindowBtn("–", -94)
-    local closeBtn, closeStroke = makeWindowBtn("×", -52)
+    local minBtn, minStroke = makeWindowBtn("–", -102)
+    local closeBtn, closeStroke = makeWindowBtn("×", -60)
     UI.minBtn = minBtn
     UI.minStroke = minStroke
     UI.closeBtn = closeBtn
     UI.closeStroke = closeStroke
     local tabBar = new("Frame", {
-        Position = UDim2.fromOffset(16, 90),
-        Size = UDim2.new(1, -32, 0, 42),
+        Position = UDim2.fromOffset(24, 90),
+        Size = UDim2.new(1, -48, 0, 42),
         BackgroundColor3 = THEME.PanelIn,
         BorderSizePixel = 0,
         Parent = panel,
@@ -954,38 +992,42 @@ do
     local tabBarStroke = stroke(tabBar, THEME.Stroke, 1, 0.55)
     bindTheme(tabBar, "BackgroundColor3", "PanelIn")
     bindTheme(tabBarStroke, "Color", "Stroke")
-    local function makeTab(text, xScale, xOffset)
+    local function makeTab(text, index)
         local btn = new("TextButton", {
-            Position = UDim2.new(xScale, xOffset, 0, 3),
-            Size = UDim2.new(0.5, -6, 1, -6),
+            Position = UDim2.new((index - 1) / 4, 4, 0, 3),
+            Size = UDim2.new(1 / 4, -8, 1, -6),
             BackgroundColor3 = THEME.PanelIn,
             BorderSizePixel = 0,
             AutoButtonColor = false,
             Font = Enum.Font.GothamBold,
             Text = text,
             TextColor3 = THEME.Muted,
-            TextSize = 15,
+            TextSize = 14,
             Parent = tabBar,
         })
         corner(btn, 12)
         return btn
     end
-    local hiveTab = makeTab("Hives", 0, 4)
-    local authTab = makeTab("Auth", 0.5, 2)
+    local hiveTab = makeTab("Hives", 1)
+    local authTab = makeTab("Auth", 2)
+    local logsTab = makeTab("Logs", 3)
+    local settingsTab = makeTab("Block Settings", 4)
     UI.hiveTab = hiveTab
     UI.authTab = authTab
+    UI.logsTab = logsTab
+    UI.settingsTab = settingsTab
     local function makePage()
         return new("Frame", {
-            Position = UDim2.fromOffset(16, 142),
-            Size = UDim2.new(1, -32, 1, -158),
+            Position = UDim2.fromOffset(24, 142),
+            Size = UDim2.new(1, -48, 1, -166),
             BackgroundTransparency = 1,
             Parent = panel,
         })
     end
     local hivePage = makePage()
     local authPage = new("ScrollingFrame", {
-        Position = UDim2.fromOffset(16, 142),
-        Size = UDim2.new(1, -32, 1, -158),
+        Position = UDim2.fromOffset(24, 142),
+        Size = UDim2.new(1, -48, 1, -166),
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         ScrollBarThickness = 0,
@@ -1000,6 +1042,479 @@ do
     authPage.Visible = false
     UI.hivePage = hivePage
     UI.authPage = authPage
+    local logsPage = makePage()
+    logsPage.Visible = false
+    UI.logsPage = logsPage
+    local logsHeader = new("Frame", {
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 0, 72),
+        BackgroundColor3 = THEME.Panel2,
+        BorderSizePixel = 0,
+        Parent = logsPage,
+    })
+    corner(logsHeader, 20)
+    local logsHeaderStroke = stroke(logsHeader, THEME.Stroke, 1, 0.55)
+    bindTheme(logsHeader, "BackgroundColor3", "Panel2")
+    bindTheme(logsHeaderStroke, "Color", "Stroke")
+    local logsTitle = new("TextLabel", {
+        Name = "LogsTitle",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 10),
+        Size = UDim2.new(1, -186, 0, 28),
+        Font = Enum.Font.GothamBold,
+        Text = "Blocked Users",
+        TextSize = 18,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        TextColor3 = THEME.Text,
+        Parent = logsHeader,
+    })
+    UI.logsTitle = logsTitle
+    bindTheme(logsTitle, "TextColor3", "Text")
+    local logsSubtitle = new("TextLabel", {
+        Name = "LogsSubtitle",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 40),
+        Size = UDim2.new(1, -186, 0, 20),
+        Font = Enum.Font.GothamBold,
+        Text = "Only users blocked during this session are shown.",
+        TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        TextColor3 = THEME.Muted,
+        Parent = logsHeader,
+    })
+    bindTheme(logsSubtitle, "TextColor3", "Muted")
+    local logsCount = new("TextLabel", {
+        Name = "LogsCount",
+        BackgroundTransparency = 1,
+        Position = UDim2.new(1, -154, 0, 21),
+        Size = UDim2.fromOffset(138, 30),
+        Font = Enum.Font.GothamBold,
+        Text = "0 users blocked",
+        TextSize = 14,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        TextColor3 = THEME.Muted,
+        Parent = logsHeader,
+    })
+    UI.logsCount = logsCount
+    bindTheme(logsCount, "TextColor3", "Muted")
+    local logsList = new("ScrollingFrame", {
+        Position = UDim2.fromOffset(0, 84),
+        Size = UDim2.new(1, 0, 1, -84),
+        BackgroundColor3 = THEME.ListBg,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 0,
+        ScrollBarImageTransparency = 1,
+        ScrollBarImageColor3 = THEME.Muted,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        CanvasSize = UDim2.new(),
+        ClipsDescendants = true,
+        Parent = logsPage,
+    })
+    UI.logsList = logsList
+    corner(logsList, 18)
+    local logsListStroke = stroke(logsList, THEME.Stroke, 1, 0.55)
+    padding(logsList, 10, 10, 10, 10)
+    bindTheme(logsList, "BackgroundColor3", "ListBg")
+    bindTheme(logsList, "ScrollBarImageColor3", "Muted")
+    bindTheme(logsListStroke, "Color", "Stroke")
+    new("UIListLayout", {
+        Padding = UDim.new(0, 10),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        FillDirection = Enum.FillDirection.Vertical,
+        Parent = logsList,
+    })
+    local settingsPage = makePage()
+    settingsPage.Visible = false
+    UI.settingsPage = settingsPage
+    local settingsHeader = new("Frame", {
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 0, 72),
+        BackgroundColor3 = THEME.Panel2,
+        BorderSizePixel = 0,
+        Parent = settingsPage,
+    })
+    corner(settingsHeader, 20)
+    local settingsHeaderStroke = stroke(settingsHeader, THEME.Stroke, 1, 0.55)
+    bindTheme(settingsHeader, "BackgroundColor3", "Panel2")
+    bindTheme(settingsHeaderStroke, "Color", "Stroke")
+    local settingsTitle = new("TextLabel", {
+        Name = "SettingsTitle",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 10),
+        Size = UDim2.new(1, -32, 0, 28),
+        Font = Enum.Font.GothamBold,
+        Text = "Block Settings",
+        TextSize = 18,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        TextColor3 = THEME.Text,
+        Parent = settingsHeader,
+    })
+    UI.settingsTitle = settingsTitle
+    bindTheme(settingsTitle, "TextColor3", "Text")
+    local settingsSubtitle = new("TextLabel", {
+        Name = "SettingsSubtitle",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 40),
+        Size = UDim2.new(1, -32, 0, 20),
+        Font = Enum.Font.GothamBold,
+        Text = "Set the minimum bee level and amount required to avoid blocking.",
+        TextSize = 12,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        TextColor3 = THEME.Muted,
+        Parent = settingsHeader,
+    })
+    bindTheme(settingsSubtitle, "TextColor3", "Muted")
+    local settingsCard = new("Frame", {
+        Position = UDim2.fromOffset(0, 84),
+        Size = UDim2.new(1, 0, 0, 306),
+        BackgroundColor3 = THEME.Panel2,
+        BorderSizePixel = 0,
+        Parent = settingsPage,
+    })
+    UI.settingsCard = settingsCard
+    corner(settingsCard, 20)
+    local settingsCardStroke = stroke(settingsCard, THEME.Stroke, 1, 0.55)
+    bindTheme(settingsCard, "BackgroundColor3", "Panel2")
+    bindTheme(settingsCardStroke, "Color", "Stroke")
+    local levelLabel = new("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 16),
+        Size = UDim2.new(1, -32, 0, 18),
+        Font = Enum.Font.GothamBold,
+        Text = "Minimum Bee Level",
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        TextColor3 = THEME.Muted,
+        Parent = settingsCard,
+    })
+    bindTheme(levelLabel, "TextColor3", "Muted")
+    local levelSelectBtn = new("TextButton", {
+        Name = "MinLevelDropdown",
+        Position = UDim2.fromOffset(16, 40),
+        Size = UDim2.new(1, -32, 0, 42),
+        BackgroundColor3 = THEME.PanelIn,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Text = "",
+        Parent = settingsCard,
+    })
+    UI.settingsLevelBtn = levelSelectBtn
+    corner(levelSelectBtn, 14)
+    local levelSelectStroke = stroke(levelSelectBtn, THEME.Stroke, 1, 0.2)
+    UI.settingsLevelStroke = levelSelectStroke
+    bindTheme(levelSelectBtn, "BackgroundColor3", "PanelIn")
+    bindTheme(levelSelectBtn, "TextColor3", "Text")
+    bindTheme(levelSelectStroke, "Color", "Stroke")
+    local levelValue = new("TextLabel", {
+        Name = "LevelValue",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(12, 0),
+        Size = UDim2.new(1, -48, 1, 0),
+        Font = Enum.Font.GothamBold,
+        Text = "Level " .. tostring(DEFAULT_MIN_LEVEL),
+        TextSize = 15,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        TextColor3 = THEME.Text,
+        Parent = levelSelectBtn,
+    })
+    UI.settingsLevelValue = levelValue
+    bindTheme(levelValue, "TextColor3", "Text")
+    local levelChevron = new("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(1, -34, 0, 0),
+        Size = UDim2.fromOffset(22, 42),
+        Font = Enum.Font.GothamBold,
+        Text = "▼",
+        TextSize = 11,
+        TextColor3 = THEME.Muted,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        Parent = levelSelectBtn,
+    })
+    bindTheme(levelChevron, "TextColor3", "Muted")
+    local levelMenu = new("ScrollingFrame", {
+        Name = "LevelDropdownMenu",
+        Position = UDim2.fromOffset(16, 84),
+        Size = UDim2.new(1, -32, 0, 220),
+        BackgroundColor3 = THEME.PanelIn,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 0,
+        ScrollBarImageTransparency = 1,
+        ScrollBarImageColor3 = THEME.Muted,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        CanvasSize = UDim2.new(),
+        ClipsDescendants = true,
+        Visible = false,
+        ZIndex = 30,
+        Parent = settingsCard,
+    })
+    UI.settingsLevelMenu = levelMenu
+    corner(levelMenu, 14)
+    local levelMenuStroke = stroke(levelMenu, THEME.Stroke, 1, 0.2)
+    padding(levelMenu, 6, 6, 6, 6)
+    bindTheme(levelMenu, "BackgroundColor3", "PanelIn")
+    bindTheme(levelMenu, "ScrollBarImageColor3", "Muted")
+    bindTheme(levelMenuStroke, "Color", "Stroke")
+    new("UIListLayout", {
+        Padding = UDim.new(0, 4),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        FillDirection = Enum.FillDirection.Vertical,
+        Parent = levelMenu,
+    })
+    local levelOptions = {}
+    for value = 1, 20 do
+        local option = new("TextButton", {
+            Name = "LevelOption",
+            Size = UDim2.new(1, 0, 0, 34),
+            BackgroundColor3 = THEME.Panel2,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Font = Enum.Font.GothamBold,
+            Text = "Level " .. tostring(value),
+            TextSize = 14,
+            TextColor3 = THEME.Text,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            LayoutOrder = value,
+            ZIndex = 31,
+            Parent = levelMenu,
+        })
+        corner(option, 10)
+        padding(option, 0, 0, 10, 10)
+        bindTheme(option, "BackgroundColor3", "Panel2")
+        bindTheme(option, "TextColor3", "Text")
+        table.insert(levelOptions, { button = option, value = value })
+    end
+    UI.settingsLevelOptions = levelOptions
+    local cursorToggle = new("TextButton", {
+        Name = "BeeCursorToggle",
+        Position = UDim2.fromOffset(16, 90),
+        Size = UDim2.new(1, -32, 0, 36),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Text = "",
+        Parent = settingsCard,
+    })
+    UI.settingsCursorToggle = cursorToggle
+    bindTheme(cursorToggle, "TextColor3", "Text")
+    local cursorToggleLabel = new("TextLabel", {
+        Name = "BeeCursorLabel",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, -64, 1, 0),
+        Font = Enum.Font.GothamBold,
+        Text = "Bee Cursor",
+        TextSize = 14,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        TextColor3 = THEME.Text,
+        Parent = cursorToggle,
+    })
+    UI.settingsCursorLabel = cursorToggleLabel
+    bindTheme(cursorToggleLabel, "TextColor3", "Text")
+    local cursorTrack = new("Frame", {
+        Name = "BeeCursorTrack",
+        Position = UDim2.new(1, -50, 0, 6),
+        Size = UDim2.fromOffset(50, 24),
+        BackgroundColor3 = THEMES.blue.Success,
+        BorderSizePixel = 0,
+        Parent = cursorToggle,
+    })
+    UI.settingsCursorTrack = cursorTrack
+    corner(cursorTrack, 12)
+    local cursorKnob = new("Frame", {
+        Name = "BeeCursorKnob",
+        Position = UDim2.fromOffset(28, 2),
+        Size = UDim2.fromOffset(20, 20),
+        BackgroundColor3 = THEME.White,
+        BorderSizePixel = 0,
+        Parent = cursorTrack,
+    })
+    UI.settingsCursorKnob = cursorKnob
+    corner(cursorKnob, 10)
+    local amountLabel = new("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 134),
+        Size = UDim2.new(1, -32, 0, 18),
+        Font = Enum.Font.GothamBold,
+        Text = "Minimum Amount of Bees",
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        TextColor3 = THEME.Muted,
+        Parent = settingsCard,
+    })
+    UI.settingsAmountLabel = amountLabel
+    bindTheme(amountLabel, "TextColor3", "Muted")
+    local amountSelectBtn = new("TextButton", {
+        Name = "MinAmountDropdown",
+        Position = UDim2.fromOffset(16, 158),
+        Size = UDim2.new(1, -32, 0, 42),
+        BackgroundColor3 = THEME.PanelIn,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Text = "",
+        Parent = settingsCard,
+    })
+    UI.settingsAmountBtn = amountSelectBtn
+    corner(amountSelectBtn, 14)
+    local amountSelectStroke = stroke(amountSelectBtn, THEME.Stroke, 1, 0.2)
+    UI.settingsAmountStroke = amountSelectStroke
+    bindTheme(amountSelectBtn, "BackgroundColor3", "PanelIn")
+    bindTheme(amountSelectBtn, "TextColor3", "Text")
+    bindTheme(amountSelectStroke, "Color", "Stroke")
+    local amountValue = new("TextLabel", {
+        Name = "AmountValue",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(12, 0),
+        Size = UDim2.new(1, -48, 1, 0),
+        Font = Enum.Font.GothamBold,
+        Text = tostring(DEFAULT_MIN_AMOUNT) .. " bees",
+        TextSize = 15,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        TextColor3 = THEME.Text,
+        Parent = amountSelectBtn,
+    })
+    UI.settingsAmountValue = amountValue
+    bindTheme(amountValue, "TextColor3", "Text")
+    local amountChevron = new("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(1, -34, 0, 0),
+        Size = UDim2.fromOffset(22, 42),
+        Font = Enum.Font.GothamBold,
+        Text = "▼",
+        TextSize = 11,
+        TextColor3 = THEME.Muted,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        Parent = amountSelectBtn,
+    })
+    bindTheme(amountChevron, "TextColor3", "Muted")
+    local amountMenu = new("ScrollingFrame", {
+        Name = "AmountDropdownMenu",
+        Position = UDim2.fromOffset(16, 202),
+        Size = UDim2.new(1, -32, 0, 220),
+        BackgroundColor3 = THEME.PanelIn,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 0,
+        ScrollBarImageTransparency = 1,
+        ScrollBarImageColor3 = THEME.Muted,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        CanvasSize = UDim2.new(),
+        ClipsDescendants = true,
+        Visible = false,
+        ZIndex = 30,
+        Parent = settingsCard,
+    })
+    UI.settingsAmountMenu = amountMenu
+    corner(amountMenu, 14)
+    local amountMenuStroke = stroke(amountMenu, THEME.Stroke, 1, 0.2)
+    padding(amountMenu, 6, 6, 6, 6)
+    bindTheme(amountMenu, "BackgroundColor3", "PanelIn")
+    bindTheme(amountMenu, "ScrollBarImageColor3", "Muted")
+    bindTheme(amountMenuStroke, "Color", "Stroke")
+    new("UIListLayout", {
+        Padding = UDim.new(0, 4),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        FillDirection = Enum.FillDirection.Vertical,
+        Parent = amountMenu,
+    })
+    local amountOptions = {}
+    for value = 1, 50 do
+        local option = new("TextButton", {
+            Name = "AmountOption",
+            Size = UDim2.new(1, 0, 0, 34),
+            BackgroundColor3 = THEME.Panel2,
+            BorderSizePixel = 0,
+            AutoButtonColor = false,
+            Font = Enum.Font.GothamBold,
+            Text = tostring(value) .. (value == 1 and " bee" or " bees"),
+            TextSize = 14,
+            TextColor3 = THEME.Text,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            LayoutOrder = value,
+            ZIndex = 31,
+            Parent = amountMenu,
+        })
+        corner(option, 10)
+        padding(option, 0, 0, 10, 10)
+        bindTheme(option, "BackgroundColor3", "Panel2")
+        bindTheme(option, "TextColor3", "Text")
+        table.insert(amountOptions, { button = option, value = value })
+    end
+    UI.settingsAmountOptions = amountOptions
+    local settingsActions = new("Frame", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 214),
+        Size = UDim2.new(1, -32, 0, 42),
+        Parent = settingsCard,
+    })
+    local saveSettingsBtn = new("TextButton", {
+        Name = "SaveSettings",
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.fromOffset(168, 42),
+        BackgroundColor3 = THEME.Accent,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Font = Enum.Font.GothamBold,
+        Text = "Save Settings",
+        TextColor3 = THEME.AccentText,
+        TextSize = 14,
+        Parent = settingsActions,
+    })
+    UI.settingsSaveBtn = saveSettingsBtn
+    corner(saveSettingsBtn, 14)
+    bindTheme(saveSettingsBtn, "BackgroundColor3", "Accent")
+    bindTheme(saveSettingsBtn, "TextColor3", "AccentText")
+    local resetSettingsBtn = new("TextButton", {
+        Name = "ResetSettings",
+        Position = UDim2.fromOffset(180, 0),
+        Size = UDim2.fromOffset(184, 42),
+        BackgroundColor3 = THEME.Panel2,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Font = Enum.Font.GothamBold,
+        Text = "Reset to Defaults",
+        TextColor3 = THEME.Muted,
+        TextSize = 14,
+        Parent = settingsActions,
+    })
+    UI.settingsResetBtn = resetSettingsBtn
+    corner(resetSettingsBtn, 14)
+    local resetSettingsStroke = stroke(resetSettingsBtn, THEME.Stroke, 1, 0.2)
+    UI.settingsResetStroke = resetSettingsStroke
+    bindTheme(resetSettingsBtn, "BackgroundColor3", "Panel2")
+    bindTheme(resetSettingsBtn, "TextColor3", "Muted")
+    bindTheme(resetSettingsStroke, "Color", "Stroke")
+    local settingsFeedback = new("TextLabel", {
+        Name = "SettingsFeedback",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 266),
+        Size = UDim2.new(1, -32, 0, 24),
+        Font = Enum.Font.GothamBold,
+        Text = "",
+        TextSize = 13,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        TextColor3 = THEME.Text,
+        Parent = settingsCard,
+    })
+    UI.settingsFeedback = settingsFeedback
+    bindTheme(settingsFeedback, "TextColor3", "Text")
     local controlsCard = new("Frame", {
         Position = UDim2.fromOffset(0, 0),
         Size = UDim2.new(1, 0, 0, 116),
@@ -1667,6 +2182,9 @@ end
 local Config = {
     autoBlock = false,
     theme = "blue",
+    minLevel = DEFAULT_MIN_LEVEL,
+    minAmount = DEFAULT_MIN_AMOUNT,
+    beeCursor = true,
 }
 local Auth = {
     cookie = "",
@@ -1685,6 +2203,7 @@ local BlockQueue = {}
 local QueuedNames = {}
 local BlockedNames = {}
 local BlockedUsers = {}
+local BlockedLog = {}
 local BlockedCount = 0
 local QueueCooldown = 0
 local WorkerMessage = ""
@@ -1709,6 +2228,7 @@ local refreshBlockStatus = function() end
 local refreshAutoBlockButton = function() end
 local setAutoBlockState = function(_enabled) end
 local refreshWhitelistUI = function() end
+local refreshLogsUI = function() end
 local applyTheme = function(_name) end
 local cycleTheme = function() end
 local resolveUserId = function(_name) return nil, "not ready" end
@@ -1985,7 +2505,7 @@ refreshAuthUI = function()
         UI.authCookieBox.Text = maskSecret(Auth.cookie)
     end
     if not trackerEditing then
-        UI.authTrackerBox.Text = Auth.trackerId
+        UI.authTrackerBox.Text = compactBoxText(Auth.trackerId)
     end
     if Auth.checking then
         UI.validateBtn.Text = "Checking..."
@@ -2022,17 +2542,36 @@ refreshAuthUI = function()
     end
 end
 local function showTab(name)
+    if name ~= "Hive" and name ~= "Auth" and name ~= "Logs" and name ~= "Settings" then name = "Hive" end
     currentTab = name
     local onHive = name == "Hive"
+    local onAuth = name == "Auth"
+    local onLogs = name == "Logs"
+    local onSettings = name == "Settings"
     UI.hivePage.Visible = onHive and not minimized
-    UI.authPage.Visible = (not onHive) and not minimized
+    UI.authPage.Visible = onAuth and not minimized
+    UI.logsPage.Visible = onLogs and not minimized
+    UI.settingsPage.Visible = onSettings and not minimized
     UI.hiveTab.BackgroundColor3 = onHive and THEME.Accent or THEME.PanelIn
     UI.hiveTab.TextColor3 = onHive and THEME.AccentText or THEME.Muted
-    UI.authTab.BackgroundColor3 = onHive and THEME.PanelIn or THEME.Accent
-    UI.authTab.TextColor3 = onHive and THEME.Muted or THEME.AccentText
-    if not onHive then
+    UI.authTab.BackgroundColor3 = onAuth and THEME.Accent or THEME.PanelIn
+    UI.authTab.TextColor3 = onAuth and THEME.AccentText or THEME.Muted
+    UI.logsTab.BackgroundColor3 = onLogs and THEME.Accent or THEME.PanelIn
+    UI.logsTab.TextColor3 = onLogs and THEME.AccentText or THEME.Muted
+    UI.settingsTab.BackgroundColor3 = onSettings and THEME.Accent or THEME.PanelIn
+    UI.settingsTab.TextColor3 = onSettings and THEME.AccentText or THEME.Muted
+    if onAuth then
         refreshAuthUI()
         refreshStorageNote()
+    elseif onLogs then
+        refreshLogsUI()
+    elseif onSettings then
+        UI.settingsLevelValue.Text = "Level " .. tostring(Config.minLevel)
+        UI.settingsAmountValue.Text = tostring(Config.minAmount) .. (Config.minAmount == 1 and " bee" or " bees")
+        UI.settingsLevelMenu.Visible = false
+        UI.settingsAmountMenu.Visible = false
+        UI.settingsCard.Size = UDim2.new(1, 0, 0, 306)
+        UI.settingsFeedback.Text = ""
     end
 end
 refreshBlockStatus = function()
@@ -2110,7 +2649,7 @@ local function applyCookieFromBox()
 end
 local function applyTrackerFromBox()
     local nextTracker = normalizeTracker(UI.authTrackerBox.Text)
-    UI.authTrackerBox.Text = nextTracker
+    UI.authTrackerBox.Text = compactBoxText(nextTracker)
     if nextTracker ~= Auth.trackerId then
         Auth.trackerId = nextTracker
         invalidateAuth()
@@ -2165,6 +2704,8 @@ end
 local busy = false
 local function scan()
     clearList()
+    local minLevel = Config.minLevel or DEFAULT_MIN_LEVEL
+    local minAmount = Config.minAmount or DEFAULT_MIN_AMOUNT
     local honeycombs = workspace:FindFirstChild("Honeycombs")
     if not honeycombs then
         addRow("Workspace.Honeycombs not found in this client.", THEME.Warn)
@@ -2182,7 +2723,8 @@ local function scan()
             local ownerName = ownerObject and ownerObject.Name or "Unclaimed"
             local ownerId = (ownerObject and ownerObject:IsA("Player")) and ownerObject.UserId or nil
             local cellsFolder = hive:FindFirstChild("Cells")
-            local cellsRead, beesRead, level19Plus = 0, 0, 0
+            local cellsRead, beesRead, qualifyingBees = 0, 0, 0
+            local hasAboveMinLevel = false
             if cellsFolder then
                 for _, cell in ipairs(cellsFolder:GetChildren()) do
                     if cell:IsA("Model") then
@@ -2193,18 +2735,22 @@ local function scan()
                             local level = getLevel(cell)
                             if level then
                                 beesRead += 1
-                                if level >= 19 then level19Plus += 1 end
+                                if level >= minLevel then
+                                    qualifyingBees += 1
+                                    if level > minLevel then hasAboveMinLevel = true end
+                                end
                             end
                         end
                     end
                 end
             end
             local totalSlots = cellsRead > 0 and cellsRead or 50
-            local rowText = string.format("Hive Slot %d. (%s) %d/%d Lvl 19 bees",
-                hiveIndex, ownerName, level19Plus, totalSlots)
+            local levelLabel = tostring(minLevel) .. (hasAboveMinLevel and "+" or "")
+            local rowText = string.format("Hive Slot %d. (%s) %d/%d Lvl %s bees",
+                hiveIndex, ownerName, qualifyingBees, totalSlots, levelLabel)
             local hasOwner = ownerObject ~= nil
             local isSelf = ownerId ~= nil and ownerId == LocalPlayer.UserId
-            local qualifies = level19Plus < BLOCK_THRESHOLD
+            local qualifies = qualifyingBees < minAmount
             local eligible = Config.autoBlock and hasOwner and not isSelf and qualifies
             local isBlocked = hasOwner and (BlockedNames[ownerName] == true
                 or (ownerId ~= nil and BlockedUsers[ownerId] == true))
@@ -2240,6 +2786,102 @@ local function scan()
     end
     UI.hiveStatus.Text = string.format("%d hives · %d bees read", found, totalBees)
     UI.hiveStatus.TextColor3 = THEME.Muted
+end
+local function setSettingsFeedback(text)
+    UI.settingsFeedback.Text = text
+    UI.settingsFeedback.TextColor3 = THEME.Text
+end
+local function settingsAmountText(amount)
+    return tostring(amount) .. (amount == 1 and " bee" or " bees")
+end
+local function closeSettingsMenus()
+    UI.settingsLevelMenu.Visible = false
+    UI.settingsAmountMenu.Visible = false
+    UI.settingsCard.Size = UDim2.new(1, 0, 0, 306)
+end
+local function setSettingsValueLabels()
+    UI.settingsLevelValue.Text = "Level " .. tostring(Config.minLevel)
+    UI.settingsAmountValue.Text = settingsAmountText(Config.minAmount)
+end
+local function desiredMouseIcon()
+    if not Config.beeCursor then
+        return originalMouseIcon or ""
+    end
+    local asset = UI.cursorAssets and UI.cursorAssets[currentTheme]
+    if asset then return asset end
+    return originalMouseIcon or ""
+end
+local function refreshMouseCursor(force)
+    local wanted = desiredMouseIcon()
+    if force or UserInputService.MouseIcon ~= wanted then
+        UserInputService.MouseIcon = wanted
+    end
+end
+local function refreshCursorToggleUI(animate)
+    local on = Config.beeCursor == true
+    local palette = THEMES[currentTheme] or THEMES.blue
+    local trackColor = on and palette.Success or THEME.Off
+    local knobPosition = UDim2.fromOffset(on and 28 or 2, 2)
+    if animate then
+        TweenService:Create(UI.settingsCursorTrack, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            BackgroundColor3 = trackColor,
+        }):Play()
+        TweenService:Create(UI.settingsCursorKnob, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Position = knobPosition,
+        }):Play()
+    else
+        UI.settingsCursorTrack.BackgroundColor3 = trackColor
+        UI.settingsCursorKnob.Position = knobPosition
+    end
+end
+local function describeBlockSettings()
+    local amount = Config.minAmount
+    return string.format("Hives need at least %d %s at level %d or higher to avoid blocking.",
+        amount, amount == 1 and "bee" or "bees", Config.minLevel)
+end
+local function applySettingsSelection(prefix)
+    setSettingsValueLabels()
+    closeSettingsMenus()
+    clearQueue()
+    if not busy then
+        local ok, err = pcall(scan)
+        if not ok then
+            UI.hiveStatus.Text = "Scan error: " .. tostring(err)
+            UI.hiveStatus.TextColor3 = THEME.Error
+        end
+    end
+    refreshBlockStatus()
+    setSettingsFeedback((prefix or "Saved. ") .. describeBlockSettings())
+end
+local function chooseSettingsLevel(level)
+    level = tonumber(level)
+    if not level or level < 1 or level > 20 then return end
+    Config.minLevel = math.floor(level)
+    applySettingsSelection("Saved. ")
+end
+local function chooseSettingsAmount(amount)
+    amount = tonumber(amount)
+    if not amount or amount < 1 or amount > 50 then return end
+    Config.minAmount = math.floor(amount)
+    applySettingsSelection("Saved. ")
+end
+local function resetSettingsToDefaults()
+    Config.minLevel = DEFAULT_MIN_LEVEL
+    Config.minAmount = DEFAULT_MIN_AMOUNT
+    applySettingsSelection("Reset. ")
+end
+local function toggleSettingsMenu(which)
+    local showLevel = which == "level" and not UI.settingsLevelMenu.Visible
+    local showAmount = which == "amount" and not UI.settingsAmountMenu.Visible
+    UI.settingsLevelMenu.Visible = showLevel
+    UI.settingsAmountMenu.Visible = showAmount
+    if showAmount then
+        UI.settingsCard.Size = UDim2.new(1, 0, 0, 438)
+    elseif showLevel then
+        UI.settingsCard.Size = UDim2.new(1, 0, 0, 320)
+    else
+        UI.settingsCard.Size = UDim2.new(1, 0, 0, 306)
+    end
 end
 local function setWlFeedback(text, color, temporary)
     wlFlashToken += 1
@@ -2355,6 +2997,52 @@ local function whitelistLabel(id)
     end
     return "ID " .. tostring(id)
 end
+local function buildUserAvatar(row, userId)
+    local avatarRing = new("Frame", {
+        Name = "Avatar",
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(4, 4),
+        Size = UDim2.fromOffset(42, 42),
+        Parent = row,
+    })
+    corner(avatarRing, 21)
+    local avatar = new("ImageLabel", {
+        Name = "AvatarImage",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 1, 0),
+        ScaleType = Enum.ScaleType.Crop,
+        Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(userId) .. "&w=150&h=150&filters=circular",
+        Parent = avatarRing,
+    })
+    corner(avatar, 21)
+    local avatarMask = new("ImageLabel", {
+        Name = "AvatarMask",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 1, 0),
+        Image = UI.avatarMaskAsset or "",
+        ImageColor3 = THEME.ChipBg,
+        Visible = UI.avatarMaskAsset ~= nil,
+        ZIndex = 3,
+        Parent = avatarRing,
+    })
+    bindTheme(avatarMask, "ImageColor3", "ChipBg")
+    local avatarOutline = new("ImageLabel", {
+        Name = "AvatarOutline",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, 0, 1, 0),
+        Image = UI.avatarRingAsset or "",
+        ImageColor3 = THEME.ChipStroke,
+        Visible = UI.avatarRingAsset ~= nil,
+        ZIndex = 4,
+        Parent = avatarRing,
+    })
+    bindTheme(avatarOutline, "ImageColor3", "ChipStroke")
+    return avatarRing
+end
 refreshWhitelistUI = function()
     for _, child in ipairs(UI.wlChips:GetChildren()) do
         if child.Name == "WhitelistRow" then child:Destroy() end
@@ -2371,49 +3059,7 @@ refreshWhitelistUI = function()
         local rowStroke = stroke(row, THEME.ChipStroke, 1.2, 0.1)
         bindTheme(row, "BackgroundColor3", "ChipBg")
         bindTheme(rowStroke, "Color", "ChipStroke")
-        local avatarRing = new("Frame", {
-            Name = "Avatar",
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Position = UDim2.fromOffset(4, 4),
-            Size = UDim2.fromOffset(42, 42),
-            Parent = row,
-        })
-        corner(avatarRing, 21)
-        local avatar = new("ImageLabel", {
-            Name = "AvatarImage",
-            BackgroundTransparency = 1,
-            Position = UDim2.fromOffset(0, 0),
-            Size = UDim2.new(1, 0, 1, 0),
-            ScaleType = Enum.ScaleType.Crop,
-            Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(id) .. "&w=150&h=150&filters=circular",
-            Parent = avatarRing,
-        })
-        corner(avatar, 21)
-        local avatarMask = new("ImageLabel", {
-            Name = "AvatarMask",
-            BackgroundTransparency = 1,
-            Position = UDim2.fromOffset(0, 0),
-            Size = UDim2.new(1, 0, 1, 0),
-            Image = UI.avatarMaskAsset or "",
-            ImageColor3 = THEME.ChipBg,
-            Visible = UI.avatarMaskAsset ~= nil,
-            ZIndex = 3,
-            Parent = avatarRing,
-        })
-        bindTheme(avatarMask, "ImageColor3", "ChipBg")
-        local avatarOutline = new("ImageLabel", {
-            Name = "AvatarOutline",
-            BackgroundTransparency = 1,
-            Position = UDim2.fromOffset(0, 0),
-            Size = UDim2.new(1, 0, 1, 0),
-            Image = UI.avatarRingAsset or "",
-            ImageColor3 = THEME.ChipStroke,
-            Visible = UI.avatarRingAsset ~= nil,
-            ZIndex = 4,
-            Parent = avatarRing,
-        })
-        bindTheme(avatarOutline, "ImageColor3", "ChipStroke")
+        buildUserAvatar(row, id)
         local nameLabel = new("TextLabel", {
             Name = "Name",
             BackgroundTransparency = 1,
@@ -2483,6 +3129,98 @@ refreshWhitelistUI = function()
         UI.wlFeedback.Text = tostring(#Whitelist) .. " / " .. tostring(WHITELIST_MAX)
         UI.wlFeedback.TextColor3 = THEME.Muted
     end
+end
+refreshLogsUI = function()
+    local list = UI.logsList
+    if not list or not list.Parent then return end
+    for _, child in ipairs(list:GetChildren()) do
+        if child.ClassName ~= "UIListLayout" and child.ClassName ~= "UIPadding" then child:Destroy() end
+    end
+    local count = #BlockedLog
+    if count == 1 then
+        UI.logsCount.Text = "1 user blocked"
+    else
+        UI.logsCount.Text = tostring(count) .. " users blocked"
+    end
+    UI.logsCount.TextColor3 = THEME.Muted
+    if count == 0 then
+        local empty = new("TextLabel", {
+            Name = "LogsEmpty",
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 48),
+            Font = Enum.Font.GothamBold,
+            Text = "No users blocked in this session yet.",
+            TextSize = 14,
+            TextColor3 = THEME.Muted,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            LayoutOrder = 1,
+            Parent = list,
+        })
+        bindTheme(empty, "TextColor3", "Muted")
+        return
+    end
+    for index, entry in ipairs(BlockedLog) do
+        local row = new("Frame", {
+            Name = "LogRow",
+            Size = UDim2.new(1, 0, 0, 50),
+            BackgroundColor3 = THEME.ChipBg,
+            BorderSizePixel = 0,
+            LayoutOrder = index,
+            Parent = list,
+        })
+        corner(row, 16)
+        local rowStroke = stroke(row, THEME.ChipStroke, 1.2, 0.1)
+        bindTheme(row, "BackgroundColor3", "ChipBg")
+        bindTheme(rowStroke, "Color", "ChipStroke")
+        buildUserAvatar(row, entry.userId)
+        local displayName = entry.name ~= "" and ("@" .. entry.name) or ("User " .. tostring(entry.userId))
+        local nameLabel = new("TextLabel", {
+            Name = "Name",
+            BackgroundTransparency = 1,
+            Position = UDim2.fromOffset(54, 0),
+            Size = UDim2.new(1, -202, 1, 0),
+            Font = Enum.Font.GothamBold,
+            Text = displayName,
+            TextSize = 16,
+            TextColor3 = THEME.ChipText,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Parent = row,
+        })
+        bindTheme(nameLabel, "TextColor3", "ChipText")
+        local nameOutline = new("UIStroke", {
+            Color = THEME.Panel,
+            Thickness = 1.4,
+            Transparency = 0.15,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+            Parent = nameLabel,
+        })
+        bindTheme(nameOutline, "Color", "Panel")
+        local userIdLabel = new("TextLabel", {
+            Name = "UserId",
+            BackgroundTransparency = 1,
+            Position = UDim2.new(1, -140, 0, 0),
+            Size = UDim2.fromOffset(130, 50),
+            Font = Enum.Font.GothamBold,
+            Text = "ID " .. tostring(entry.userId),
+            TextSize = 13,
+            TextColor3 = THEME.Muted,
+            TextXAlignment = Enum.TextXAlignment.Right,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            Parent = row,
+        })
+        bindTheme(userIdLabel, "TextColor3", "Muted")
+    end
+end
+local function recordBlockedUser(name, userId)
+    if not userId then return end
+    for _, entry in ipairs(BlockedLog) do
+        if entry.userId == userId then return end
+    end
+    table.insert(BlockedLog, { name = tostring(name or ""), userId = userId })
+    refreshLogsUI()
 end
 local function fetchUserName(userId)
     for _, plr in ipairs(Players:GetPlayers()) do
@@ -2699,11 +3437,14 @@ applyTheme = function(name)
         UI.logo.Visible = false
         UI.logoFallback.Visible = true
     end
+    refreshCursorToggleUI(false)
+    refreshMouseCursor(true)
     UI.hiveStatus.TextColor3 = THEME.Muted
     refreshAuthUI()
     refreshAutoBlockButton()
     refreshBlockStatus()
     refreshWhitelistUI()
+    refreshLogsUI()
     refreshStorageNote()
     showTab(currentTab)
 end
@@ -2853,9 +3594,10 @@ task.spawn(function()
                         BlockedUsers[userId] = true
                         BlockedNames[entry.name] = true
                         BlockedCount += 1
+                        recordBlockedUser(entry.name, userId)
                         WorkerMessage = "Blocked " .. entry.name
-                        print(string.format("[BeeBlock] Blocked %s (userId %s) - fewer than %d lvl19+ bees",
-                            entry.name, tostring(userId), BLOCK_THRESHOLD))
+                        print(string.format("[BeeBlock] Blocked %s (userId %s) - fewer than %d lvl%d+ bees",
+                            entry.name, tostring(userId), Config.minAmount, Config.minLevel))
                         refreshBlockStatus()
                         local scanOk, scanErr = pcall(scan)
                         if not scanOk then
@@ -2919,7 +3661,16 @@ UI.closeBtn.MouseLeave:Connect(function()
     TweenService:Create(UI.closeBtn, TweenInfo.new(0.12), { BackgroundColor3 = THEME.Panel, TextColor3 = THEME.Muted }):Play()
 end)
 UI.closeBtn.MouseButton1Click:Connect(function()
+    if originalMouseIcon ~= nil then
+        UserInputService.MouseIcon = originalMouseIcon
+    else
+        UserInputService.MouseIcon = ""
+    end
     UI.gui:Destroy()
+end)
+RunService.RenderStepped:Connect(function()
+    if isStale() then return end
+    refreshMouseCursor(false)
 end)
 bindStrokeHover(UI.minBtn, UI.minStroke, function() return THEME.Stroke, 0.35 end, THEME.Accent)
 UI.minBtn.MouseEnter:Connect(function()
@@ -2936,6 +3687,7 @@ UI.brandBtn.MouseLeave:Connect(function()
 end)
 UI.hiveTab.MouseButton1Click:Connect(function() showTab("Hive") end)
 UI.authTab.MouseButton1Click:Connect(function() showTab("Auth") end)
+UI.logsTab.MouseButton1Click:Connect(function() showTab("Logs") end)
 UI.hiveTab.MouseEnter:Connect(function()
     if currentTab ~= "Hive" then
         UI.hiveTab.BackgroundColor3 = THEME.PanelHi
@@ -2953,6 +3705,90 @@ UI.authTab.MouseEnter:Connect(function()
 end)
 UI.authTab.MouseLeave:Connect(function()
     showTab(currentTab)
+end)
+UI.logsTab.MouseEnter:Connect(function()
+    if currentTab ~= "Logs" then
+        UI.logsTab.BackgroundColor3 = THEME.PanelHi
+        UI.logsTab.TextColor3 = THEME.Text
+    end
+end)
+UI.logsTab.MouseLeave:Connect(function()
+    showTab(currentTab)
+end)
+UI.settingsTab.MouseButton1Click:Connect(function() showTab("Settings") end)
+UI.settingsTab.MouseEnter:Connect(function()
+    if currentTab ~= "Settings" then
+        UI.settingsTab.BackgroundColor3 = THEME.PanelHi
+        UI.settingsTab.TextColor3 = THEME.Text
+    end
+end)
+UI.settingsTab.MouseLeave:Connect(function()
+    showTab(currentTab)
+end)
+UI.settingsSaveBtn.MouseEnter:Connect(function()
+    TweenService:Create(UI.settingsSaveBtn, TweenInfo.new(0.12), { BackgroundColor3 = THEME.AccentHi }):Play()
+end)
+UI.settingsSaveBtn.MouseLeave:Connect(function()
+    TweenService:Create(UI.settingsSaveBtn, TweenInfo.new(0.12), { BackgroundColor3 = THEME.Accent }):Play()
+end)
+UI.settingsResetBtn.MouseEnter:Connect(function()
+    TweenService:Create(UI.settingsResetBtn, TweenInfo.new(0.12), { BackgroundColor3 = THEME.PanelHi, TextColor3 = THEME.Text }):Play()
+end)
+UI.settingsResetBtn.MouseLeave:Connect(function()
+    TweenService:Create(UI.settingsResetBtn, TweenInfo.new(0.12), { BackgroundColor3 = THEME.Panel2, TextColor3 = THEME.Muted }):Play()
+end)
+UI.settingsLevelBtn.MouseEnter:Connect(function()
+    TweenService:Create(UI.settingsLevelBtn, TweenInfo.new(0.12), { BackgroundColor3 = THEME.PanelHi }):Play()
+end)
+UI.settingsLevelBtn.MouseLeave:Connect(function()
+    TweenService:Create(UI.settingsLevelBtn, TweenInfo.new(0.12), { BackgroundColor3 = THEME.PanelIn }):Play()
+end)
+UI.settingsAmountBtn.MouseEnter:Connect(function()
+    TweenService:Create(UI.settingsAmountBtn, TweenInfo.new(0.12), { BackgroundColor3 = THEME.PanelHi }):Play()
+end)
+UI.settingsAmountBtn.MouseLeave:Connect(function()
+    TweenService:Create(UI.settingsAmountBtn, TweenInfo.new(0.12), { BackgroundColor3 = THEME.PanelIn }):Play()
+end)
+UI.settingsLevelBtn.MouseButton1Click:Connect(function()
+    toggleSettingsMenu("level")
+end)
+UI.settingsAmountBtn.MouseButton1Click:Connect(function()
+    toggleSettingsMenu("amount")
+end)
+for _, item in ipairs(UI.settingsLevelOptions) do
+    local option = item.button
+    option.MouseEnter:Connect(function()
+        TweenService:Create(option, TweenInfo.new(0.1), { BackgroundColor3 = THEME.PanelHi }):Play()
+    end)
+    option.MouseLeave:Connect(function()
+        TweenService:Create(option, TweenInfo.new(0.1), { BackgroundColor3 = THEME.Panel2 }):Play()
+    end)
+    option.MouseButton1Click:Connect(function()
+        chooseSettingsLevel(item.value)
+    end)
+end
+for _, item in ipairs(UI.settingsAmountOptions) do
+    local option = item.button
+    option.MouseEnter:Connect(function()
+        TweenService:Create(option, TweenInfo.new(0.1), { BackgroundColor3 = THEME.PanelHi }):Play()
+    end)
+    option.MouseLeave:Connect(function()
+        TweenService:Create(option, TweenInfo.new(0.1), { BackgroundColor3 = THEME.Panel2 }):Play()
+    end)
+    option.MouseButton1Click:Connect(function()
+        chooseSettingsAmount(item.value)
+    end)
+end
+UI.settingsCursorToggle.MouseButton1Click:Connect(function()
+    Config.beeCursor = not Config.beeCursor
+    refreshCursorToggleUI(true)
+    refreshMouseCursor(true)
+end)
+UI.settingsSaveBtn.MouseButton1Click:Connect(function()
+    applySettingsSelection("Saved. ")
+end)
+UI.settingsResetBtn.MouseButton1Click:Connect(function()
+    resetSettingsToDefaults()
 end)
 UI.autoBlockBtn.MouseEnter:Connect(function()
     if not Config.autoBlock then
@@ -3045,6 +3881,7 @@ UI.authCookieBox.FocusLost:Connect(function(enterPressed)
 end)
 UI.authTrackerBox.Focused:Connect(function()
     trackerEditing = true
+    UI.authTrackerBox.Text = Auth.trackerId
 end)
 UI.authTrackerBox.FocusLost:Connect(function(enterPressed)
     trackerEditing = false
@@ -3225,11 +4062,13 @@ local function setMinimized(state)
     if isStale() then return end
     minimized = state
     UI.minBtn.Text = state and "+" or "–"
-    UI.title.Position = UDim2.fromOffset(112, state and 23 or 10)
+    UI.title.Position = UDim2.fromOffset(120, state and 23 or 10)
     if state then
         UI.tabBar.Visible = false
         UI.hivePage.Visible = false
         UI.authPage.Visible = false
+        UI.logsPage.Visible = false
+        UI.settingsPage.Visible = false
         UI.creditRow.Visible = false
     else
         UI.tabBar.Visible = true
@@ -3320,6 +4159,7 @@ refreshAuthUI()
 refreshAutoBlockButton()
 refreshBlockStatus()
 refreshWhitelistUI()
+refreshLogsUI()
 refreshStorageNote()
 for _, id in ipairs(Whitelist) do
     queueNameLookup(id)
